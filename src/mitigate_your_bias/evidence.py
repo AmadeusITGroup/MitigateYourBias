@@ -141,7 +141,8 @@ def to_markdown(evidence: dict) -> str:
     lines = [
         "# Bias & Fairness Compliance Evidence",
         "",
-        f"- **Model:** {s['model_id']} (v{s['model_version']})",
+        f"- **Model:** {s['model_id']}"
+        + ("" if s["model_version"] == "unspecified" else f" (v{s['model_version']})"),
         f"- **Dataset:** {s['dataset_id']}",
         f"- **Generated:** {evidence['generated_at']} · tool {evidence['tool']['version']}",
         f"- **Protected attributes:** {', '.join(evidence['protected_attributes'])}",
