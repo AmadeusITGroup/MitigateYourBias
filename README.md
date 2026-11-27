@@ -4,7 +4,7 @@
 
 Find bias in model decisions, reduce it, and get a short evidence report for the EU AI Act.
 
-## Why this exists
+## Objective
 
 Fairness libraries tell you a number. Auditors ask for a document. We built this to close that gap: point it at a table of decisions and a few protected columns, and it measures the gaps, applies a simple fix, and writes down what changed and which AI Act article each result speaks to.
 
