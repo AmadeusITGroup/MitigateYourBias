@@ -1,0 +1,16 @@
+# Theme for the MitigateYourBias web app.
+# This drives Streamlit's *native* widgets (radios, toggles, sliders, spinner,
+# loading skeletons, focus rings) — which CSS in the app cannot recolor on its own.
+[theme]
+base = "light"
+primaryColor = "#2563EB"            # accent: selected radio/toggle, buttons, focus
+backgroundColor = "#F5F8FC"         # main canvas
+secondaryBackgroundColor = "#FFFFFF" # sidebar + cards
+textColor = "#152238"               # body text (high contrast)
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"             # hide the dev toolbar for a cleaner look
+
+[browser]
+gatherUsageStats = false
