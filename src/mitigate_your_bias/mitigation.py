@@ -1,8 +1,10 @@
-"""Bias mitigation: one method, kept deliberately simple.
+"""Bias mitigation: two small, numpy-only methods, picked by the fairness criterion.
 
-Reweighing (Kamiran & Calders 2012) is a pre-processing step that needs only numpy.
-It gives each training row a weight so that group membership and the outcome become
-statistically independent, which narrows selection-rate gaps before the model is fitted.
+- ``reweighing`` (Kamiran & Calders 2012), pre-processing. Gives each training row a weight
+  so that group and outcome become independent. Used for demographic parity.
+- ``group_thresholds`` (after Hardt et al. 2016), post-processing. Picks one decision
+  threshold per group so that every group finds the same share of the people who deserve a
+  favorable outcome. Used for equal opportunity and equalized odds.
 """
 from __future__ import annotations
 
@@ -57,3 +59,47 @@ def reweighing(
             "weight_range": [round(float(weights.min()), 4), round(float(weights.max()), 4)],
         },
     )
+
+
+def group_thresholds(
+    scores, y_true, sensitive_features, attribute_names=None, favorable_label: int = 1
+) -> MitigationResult:
+    """Choose one score threshold per group so true-positive rates match.
+
+    The target is the overall true-positive rate at the default 0.5 threshold. Groups are
+    the intersections of the protected attributes. Returns the per-group thresholds and
+    ``predict(scores, sensitive_features)`` in ``details``.
+    """
+    s = np.asarray(scores, dtype=float)
+    y = np.asarray(y_true) == favorable_label
+    labels, names = _group_labels(sensitive_features, attribute_names)
+    if not y.any():
+        raise ValueError("no favorable labels in y_true; cannot equalise true-positive rates")
+    target = float(np.mean(s[y] >= 0.5))
+    thresholds: dict = {}
+    for g in sorted(set(labels)):
+        pos = s[(labels == g) & y]
+        if len(pos) == 0:
+            thresholds[g] = 0.5
+        else:
+            thresholds[g] = float(np.quantile(pos, 1.0 - target, method="lower"))
+    return MitigationResult(
+        method="group_thresholds",
+        stage="postprocessing",
+        citation="Hardt et al. 2016, arXiv:1610.02413",
+        details={
+            "protected_attributes": names,
+            "favorable_label": favorable_label,
+            "target_true_positive_rate": round(target, 4),
+            "thresholds": {g: round(t, 4) for g, t in thresholds.items()},
+            "_cut": thresholds,
+        },
+    )
+
+
+def apply_group_thresholds(result: MitigationResult, scores, sensitive_features, attribute_names=None):
+    """Turn scores into 0/1 predictions using the per-group thresholds."""
+    labels, _ = _group_labels(sensitive_features, attribute_names)
+    cut = result.details["_cut"]
+    t = np.array([cut.get(g, 0.5) for g in labels])
+    return (np.asarray(scores, dtype=float) >= t).astype(int)

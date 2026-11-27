@@ -3,7 +3,7 @@
 Each generator returns a :class:`Scenario`: features, ground-truth labels, protected
 attributes and a few plain-language facts about the decision. The data carries a
 deliberately injected bias, so a naive model trained on it is measurably unfair and
-reweighing narrows the gap. Nothing here is real personal data: it is a reproducible
+a mitigation narrows the gap. Nothing here is real personal data: it is a reproducible
 teaching fixture with a fixed seed.
 
     1. ``hiring_screening``: CV shortlisting. High-risk (Annex III(4)(a)), so Art. 10 and
@@ -163,8 +163,8 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
     Getting help is a **benefit** (``assistive``), so the harm that matters is the *missed*
     traveller — someone who needed help and never got offered it. That is a false negative,
     so the fairness tree selects **equal opportunity**: among the travellers who genuinely
-    needed help, every group should be found at the same rate. This tool applies its one
-    mitigation, **reweighing**, and the report shows how far the gap narrows.
+    needed help, every group should be found at the same rate. The mitigation is
+    **per-group thresholds**, which set the bar so each group is found at the same rate.
 
     Injected bias: the assistant ranks need by **in-app engagement**. That looks sensible —
     engaged users really do signal need — but older travellers and non-native speakers phone
@@ -238,11 +238,11 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
         intervention="assistive",
         base_rates_differ=True,
         legal_context="consumer service; EU non-discrimination; accessibility",
-        method_label="Reweighing — pre-processing (Kamiran & Calders 2012)",
+        method_label="Group thresholds — post-processing (Hardt et al. 2016)",
         method_why=(
-            "Reweighing re-balances the training data so group and outcome become "
-            "independent. It also lifts the share of travellers found in the groups that "
-            "were overlooked, which is what equal opportunity asks for."
+            "Equal opportunity is about who gets found among those who need help. One "
+            "decision threshold per group fixes that directly, after training, without "
+            "retraining the model."
         ),
         dataset_id="synthetic_travel_v1",
         model_id="trip_disruption_assistant",
