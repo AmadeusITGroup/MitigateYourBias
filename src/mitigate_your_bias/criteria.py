@@ -6,10 +6,10 @@ equalized odds, and calibration are mutually incompatible except in degenerate c
 module turns that into an explicit, justified choice — the "fairness tree" — and records
 the justification for the Annex IV technical file.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 # Criteria -> the primary disparity metric that operationalizes them.
 CRITERION_METRIC = {
@@ -43,7 +43,7 @@ def recommend_criterion(
     harm_type: str = "allocative",
     intervention: str = "assistive",
     base_rates_differ: bool = True,
-    legal_context: Optional[str] = None,
+    legal_context: str | None = None,
 ) -> CriterionRecommendation:
     """Recommend a fairness criterion from the decision's structure.
 
@@ -76,45 +76,60 @@ def recommend_criterion(
     ctx = (legal_context or "").lower()
     if "quota" in ctx or "representation" in ctx or "equal selection" in ctx:
         return CriterionRecommendation(
-            "demographic_parity", CRITERION_METRIC["demographic_parity"],
+            "demographic_parity",
+            CRITERION_METRIC["demographic_parity"],
             "Legal/representation mandate requires equal selection rates across groups "
-            "regardless of base rates.", "Dwork et al. 2012, arXiv:1104.3913")
+            "regardless of base rates.",
+            "Dwork et al. 2012, arXiv:1104.3913",
+        )
 
     if not base_rates_differ:
         return CriterionRecommendation(
-            "demographic_parity", CRITERION_METRIC["demographic_parity"],
+            "demographic_parity",
+            CRITERION_METRIC["demographic_parity"],
             "Base rates are comparable across groups, so the impossibility result dissolves "
             "and demographic parity is achievable without sacrificing the error-based "
-            "criteria.", "Dwork et al. 2012, arXiv:1104.3913")
+            "criteria.",
+            "Dwork et al. 2012, arXiv:1104.3913",
+        )
 
     if harm_type == "quality_of_service":
         return CriterionRecommendation(
-            "equalized_odds", CRITERION_METRIC["equalized_odds"],
+            "equalized_odds",
+            CRITERION_METRIC["equalized_odds"],
             "Quality-of-service harm means the system performs unequally across groups; "
             "equalized odds equalizes both error rates so predictive quality is consistent "
             "across subpopulations (Art. 15 accuracy/robustness).",
-            "Hardt et al. 2016, arXiv:1610.02413")
+            "Hardt et al. 2016, arXiv:1610.02413",
+        )
 
     # Allocative harm with differing base rates: choose by the dominant error cost.
     if intervention == "punitive":
         return CriterionRecommendation(
-            "equalized_odds", CRITERION_METRIC["equalized_odds"],
+            "equalized_odds",
+            CRITERION_METRIC["equalized_odds"],
             "Punitive allocative decisions make false positives especially harmful; "
             "equalized odds bounds both false-positive and false-negative disparities.",
-            "Hardt et al. 2016, arXiv:1610.02413")
+            "Hardt et al. 2016, arXiv:1610.02413",
+        )
 
     if intervention == "assistive":
         return CriterionRecommendation(
-            "equal_opportunity", CRITERION_METRIC["equal_opportunity"],
+            "equal_opportunity",
+            CRITERION_METRIC["equal_opportunity"],
             "Assistive allocative decisions make false negatives (denying a deserving "
             "individual) the primary harm; equal opportunity equalizes true-positive rates "
-            "across groups.", "Hardt et al. 2016, arXiv:1610.02413")
+            "across groups.",
+            "Hardt et al. 2016, arXiv:1610.02413",
+        )
 
     return CriterionRecommendation(
-        "equalized_odds", CRITERION_METRIC["equalized_odds"],
+        "equalized_odds",
+        CRITERION_METRIC["equalized_odds"],
         "Default for allocative decisions with differing base rates: bound error-rate "
         "disparities while remaining compatible with a predictive model.",
-        "Hardt et al. 2016, arXiv:1610.02413")
+        "Hardt et al. 2016, arXiv:1610.02413",
+    )
 
 
 # Pass thresholds per metric (difference metrics: lower is better; ratio: higher).
@@ -124,17 +139,18 @@ DEFAULT_THRESHOLDS = {
     "equalized_odds_difference": 0.1,
     "predictive_parity_difference": 0.1,
     "accuracy_difference": 0.1,
-    "average_odds_difference": 0.1,   # signed metric -> compared by magnitude
+    "average_odds_difference": 0.1,  # signed metric -> compared by magnitude
     "calibration_difference": 0.1,
-    "disparate_impact_ratio": 0.8,   # four-fifths rule (>= passes)
+    "disparate_impact_ratio": 0.8,  # four-fifths rule (>= passes)
 }
 
 # Metrics that can take either sign (a wrong direction is still unfair): tested by |value|.
 SIGNED_METRICS = frozenset({"average_odds_difference"})
 
 
-def evaluate_thresholds(metrics: dict[str, float],
-                        thresholds: Optional[dict[str, float]] = None) -> dict[str, dict]:
+def evaluate_thresholds(
+    metrics: dict[str, float], thresholds: dict[str, float] | None = None
+) -> dict[str, dict]:
     """Compare each metric to its pass threshold. ``disparate_impact_ratio`` passes when
     >= threshold; all difference metrics pass when <= threshold (by magnitude for signed
     metrics such as ``average_odds_difference``)."""
@@ -150,6 +166,10 @@ def evaluate_thresholds(metrics: dict[str, float],
             passed, direction = abs(value) <= limit, "|·| <="
         else:
             passed, direction = value <= limit, "<="
-        out[name] = {"value": value, "threshold": limit, "passed": bool(passed),
-                     "direction": direction}
+        out[name] = {
+            "value": value,
+            "threshold": limit,
+            "passed": bool(passed),
+            "direction": direction,
+        }
     return out

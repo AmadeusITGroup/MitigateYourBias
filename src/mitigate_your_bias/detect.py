@@ -1,8 +1,9 @@
 """High-level orchestration: detect bias, mitigate it, and produce compliance evidence."""
+
 from __future__ import annotations
 
 import copy
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -16,19 +17,19 @@ def detect_bias(
     y_pred,
     sensitive_features,
     y_true=None,
-    attribute_names: Optional[Sequence[str]] = None,
+    attribute_names: Sequence[str] | None = None,
     favorable_label: int = 1,
     dataset_id: str = "unspecified",
     model_id: str = "unspecified",
     model_version: str = "unspecified",
-    seed: Optional[int] = None,
-    thresholds: Optional[dict] = None,
+    seed: int | None = None,
+    thresholds: dict | None = None,
     harm_type: str = "allocative",
     intervention: str = "assistive",
     base_rates_differ: bool = True,
-    legal_context: Optional[str] = None,
-    baseline_metrics: Optional[dict] = None,
-    timestamp: Optional[str] = None,
+    legal_context: str | None = None,
+    baseline_metrics: dict | None = None,
+    timestamp: str | None = None,
 ) -> dict:
     """Compute fairness metrics, recommend a criterion and return AI Act evidence."""
     result = compute_metrics(
@@ -74,16 +75,16 @@ def mitigate_and_assess(
     X,
     y_true,
     sensitive_features,
-    attribute_names: Optional[Sequence[str]] = None,
+    attribute_names: Sequence[str] | None = None,
     favorable_label: int = 1,
     harm_type: str = "allocative",
     intervention: str = "assistive",
     base_rates_differ: bool = True,
-    legal_context: Optional[str] = None,
+    legal_context: str | None = None,
     dataset_id: str = "unspecified",
     model_id: str = "unspecified",
-    seed: Optional[int] = None,
-    timestamp: Optional[str] = None,
+    seed: int | None = None,
+    timestamp: str | None = None,
     y_pred_before=None,
 ) -> dict:
     """Fit a baseline, mitigate, and re-assess.
@@ -108,24 +109,39 @@ def mitigate_and_assess(
 
     if crit["criterion"] in ("equal_opportunity", "equalized_odds"):
         scores = base.predict_proba(X)[:, 1]
-        mr = group_thresholds(scores, y_true, sensitive_features,
-                              attribute_names=attribute_names, favorable_label=favorable_label)
+        mr = group_thresholds(
+            scores,
+            y_true,
+            sensitive_features,
+            attribute_names=attribute_names,
+            favorable_label=favorable_label,
+        )
         y_pred_after = apply_group_thresholds(mr, scores, sensitive_features, attribute_names)
     else:
-        mr = reweighing(y_true, sensitive_features, attribute_names=attribute_names,
-                        favorable_label=favorable_label)
+        mr = reweighing(
+            y_true,
+            sensitive_features,
+            attribute_names=attribute_names,
+            favorable_label=favorable_label,
+        )
         refit = copy.deepcopy(estimator)
         refit.fit(X, y_true, sample_weight=mr.sample_weight)
         y_pred_after = np.asarray(refit.predict(X))
     details = {k: v for k, v in (mr.details or {}).items() if not k.startswith("_")}
 
     before = compute_metrics(
-        y_pred_before, sensitive_features, y_true,
-        attribute_names=attribute_names, favorable_label=favorable_label,
+        y_pred_before,
+        sensitive_features,
+        y_true,
+        attribute_names=attribute_names,
+        favorable_label=favorable_label,
     )
     after = compute_metrics(
-        y_pred_after, sensitive_features, y_true,
-        attribute_names=attribute_names, favorable_label=favorable_label,
+        y_pred_after,
+        sensitive_features,
+        y_true,
+        attribute_names=attribute_names,
+        favorable_label=favorable_label,
     )
     yt = np.asarray(y_true)
     acc_before = round(float(np.mean(y_pred_before == yt)), 4)

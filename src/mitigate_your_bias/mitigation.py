@@ -6,10 +6,10 @@
   threshold per group so that every group finds the same share of the people who deserve a
   favorable outcome. Used for equal opportunity and equalized odds.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
@@ -21,8 +21,8 @@ class MitigationResult:
     method: str
     stage: str
     citation: str
-    sample_weight: Optional[np.ndarray] = None
-    details: Optional[dict] = None
+    sample_weight: np.ndarray | None = None
+    details: dict | None = None
 
 
 def reweighing(
@@ -97,7 +97,9 @@ def group_thresholds(
     )
 
 
-def apply_group_thresholds(result: MitigationResult, scores, sensitive_features, attribute_names=None):
+def apply_group_thresholds(
+    result: MitigationResult, scores, sensitive_features, attribute_names=None
+):
     """Turn scores into 0/1 predictions using the per-group thresholds."""
     labels, _ = _group_labels(sensitive_features, attribute_names)
     cut = result.details["_cut"]

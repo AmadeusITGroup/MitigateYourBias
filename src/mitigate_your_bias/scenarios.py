@@ -16,46 +16,47 @@ teaching fixture with a fixed seed.
 The CLI, the examples and the Streamlit app all call :func:`run_scenario` or
 :func:`analyze_frame`, so every surface shows the same computation.
 """
+
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
 
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from .detect import detect_bias, mitigate_and_assess
 from .criteria import recommend_criterion
+from .detect import detect_bias, mitigate_and_assess
 
 
 @dataclass
 class Scenario:
     key: str
     title: str
-    story: str                     # plain-language description of the use case
-    decision_question: str         # the one question the model answers, in plain words
-    bias_story: str                # what was injected, in one plain sentence
-    ai_act_scope: str              # short scope label (high-risk, or voluntary)
-    ai_act_note: str               # why that scope, and what still applies
-    X: np.ndarray                  # feature matrix (n, d)
-    y_true: np.ndarray             # binary ground-truth labels
-    sensitive: dict                # {attr_name: array} — protected attributes
-    feature_names: list            # column names for X
-    favorable_label: int = 1       # which label is the "good" outcome for the person
-    favorable_meaning: str = ""    # what the favorable outcome means to the person
+    story: str  # plain-language description of the use case
+    decision_question: str  # the one question the model answers, in plain words
+    bias_story: str  # what was injected, in one plain sentence
+    ai_act_scope: str  # short scope label (high-risk, or voluntary)
+    ai_act_note: str  # why that scope, and what still applies
+    X: np.ndarray  # feature matrix (n, d)
+    y_true: np.ndarray  # binary ground-truth labels
+    sensitive: dict  # {attr_name: array} — protected attributes
+    feature_names: list  # column names for X
+    favorable_label: int = 1  # which label is the "good" outcome for the person
+    favorable_meaning: str = ""  # what the favorable outcome means to the person
     # The four plain facts the fairness tree needs:
-    harm_type: str = "allocative"          # allocative | quality_of_service
-    intervention: str = "assistive"        # assistive | punitive
+    harm_type: str = "allocative"  # allocative | quality_of_service
+    intervention: str = "assistive"  # assistive | punitive
     base_rates_differ: bool = True
-    legal_context: Optional[str] = None
+    legal_context: str | None = None
     # Presentation / provenance:
-    method_label: str = ""                   # human label for the mitigation family
-    method_why: str = ""                     # why this method suits this criterion
+    method_label: str = ""  # human label for the mitigation family
+    method_why: str = ""  # why this method suits this criterion
     dataset_id: str = ""
     model_id: str = ""
     seed: int = 0
-    key_metrics: list = field(default_factory=list)   # metrics to spotlight in the UI
+    key_metrics: list = field(default_factory=list)  # metrics to spotlight in the UI
 
     @property
     def attribute_names(self) -> list:
@@ -96,8 +97,8 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
     age_group = rng.choice(["25-40", "41-60"], size=n, p=[0.55, 0.45])
     unpriv = (sex == "female") | (age_group == "25-40")
 
-    skill = rng.normal(0, 1, n)              # assessed skill score
-    experience = rng.normal(0, 1, n)         # relevant experience
+    skill = rng.normal(0, 1, n)  # assessed skill score
+    experience = rng.normal(0, 1, n)  # relevant experience
     # Proxy: continuous-employment tenure. Career breaks (more common in the unprivileged
     # intersections) depress it, so it correlates with the protected attribute.
     tenure = rng.normal(0, 1, n) - 0.9 * unpriv
@@ -148,8 +149,11 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
         dataset_id="synthetic_hiring_v1",
         model_id="cv_screener",
         seed=seed,
-        key_metrics=["demographic_parity_difference", "disparate_impact_ratio",
-                     "equal_opportunity_difference"],
+        key_metrics=[
+            "demographic_parity_difference",
+            "disparate_impact_ratio",
+            "equal_opportunity_difference",
+        ],
     )
 
 
@@ -183,8 +187,8 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
     # Travellers for whom self-service is hardest — they phone rather than tap.
     hard_to_self_serve = (age_group == "60_plus") | (language == "non_native")
 
-    complexity = rng.normal(0, 1, n)   # multi-leg itinerary, tight connection
-    severity = rng.normal(0, 1, n)     # how badly the flight is disrupted
+    complexity = rng.normal(0, 1, n)  # multi-leg itinerary, tight connection
+    severity = rng.normal(0, 1, n)  # how badly the flight is disrupted
 
     # Who *genuinely* needs proactive help: complex trip, severe disruption — and a little
     # more often the travellers who cannot easily rebook themselves.
@@ -193,9 +197,11 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
 
     # The broken proxy: in-app engagement tracks real need for self-servers, but sits flat
     # and low for the travellers who call instead — regardless of how bad their trip is.
-    engagement = np.where(hard_to_self_serve,
-                          -2.0 + 0.15 * latent,     # flat & low: they phone, they don't tap
-                          1.5 * latent)             # genuinely informative
+    engagement = np.where(
+        hard_to_self_serve,
+        -2.0 + 0.15 * latent,  # flat & low: they phone, they don't tap
+        1.5 * latent,
+    )  # genuinely informative
     engagement = engagement + rng.normal(0, 0.7, n)
 
     # The assistant only sees the itinerary partially, so the honest signals are noisy —
@@ -247,10 +253,12 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
         dataset_id="synthetic_travel_v1",
         model_id="trip_disruption_assistant",
         seed=seed,
-        key_metrics=["equal_opportunity_difference", "disparate_impact_ratio",
-                     "predictive_parity_difference"],
+        key_metrics=[
+            "equal_opportunity_difference",
+            "disparate_impact_ratio",
+            "predictive_parity_difference",
+        ],
     )
-
 
 
 SCENARIOS = {
@@ -265,17 +273,17 @@ SCENARIOS = {
 @dataclass
 class RunResult:
     title: str
-    criterion: dict           # recommend_criterion(...).to_dict()
-    baseline_evidence: dict   # detect_bias on the un-mitigated predictions
-    mitigation: dict          # method / stage / citation / details
-    accuracy_tradeoff: dict   # accuracy before/after + delta
-    before_after: dict        # per-metric before/after/delta
-    evidence: dict            # article-tagged evidence for the MITIGATED model
-    scenario: Optional[Scenario] = None
+    criterion: dict  # recommend_criterion(...).to_dict()
+    baseline_evidence: dict  # detect_bias on the un-mitigated predictions
+    mitigation: dict  # method / stage / citation / details
+    accuracy_tradeoff: dict  # accuracy before/after + delta
+    before_after: dict  # per-metric before/after/delta
+    evidence: dict  # article-tagged evidence for the MITIGATED model
+    scenario: Scenario | None = None
 
 
 def _estimator() -> LogisticRegression:
-    # A plain baseline that accepts ``sample_weight`` in ``fit``, as reweighing needs.
+    # A plain baseline: accepts ``sample_weight`` (reweighing) and gives scores (thresholds).
     return LogisticRegression(max_iter=1000)
 
 
@@ -289,47 +297,70 @@ def analyze(
     harm_type: str = "allocative",
     intervention: str = "assistive",
     base_rates_differ: bool = True,
-    legal_context: Optional[str] = None,
+    legal_context: str | None = None,
     dataset_id: str = "unspecified",
     model_id: str = "unspecified",
-    seed: Optional[int] = None,
-    timestamp: Optional[str] = None,
+    seed: int | None = None,
+    timestamp: str | None = None,
     y_pred_before=None,
 ) -> RunResult:
-    """Detect bias, apply reweighing, re-assess and assemble the evidence."""
+    """Detect bias, mitigate, re-assess and assemble the evidence."""
     names = list(sensitive.keys())
     if y_pred_before is None:
         base = _estimator().fit(X, y_true)
         y_pred_before = base.predict(X)
-    common = dict(
-        attribute_names=names, favorable_label=favorable_label, harm_type=harm_type,
-        intervention=intervention, base_rates_differ=base_rates_differ,
-        legal_context=legal_context, dataset_id=dataset_id, model_id=model_id,
-        seed=seed, timestamp=timestamp,
+    common = {
+        "attribute_names": names,
+        "favorable_label": favorable_label,
+        "harm_type": harm_type,
+        "intervention": intervention,
+        "base_rates_differ": base_rates_differ,
+        "legal_context": legal_context,
+        "dataset_id": dataset_id,
+        "model_id": model_id,
+        "seed": seed,
+        "timestamp": timestamp,
+    }
+    baseline = detect_bias(
+        y_pred=y_pred_before, sensitive_features=sensitive, y_true=y_true, **common
     )
-    baseline = detect_bias(y_pred=y_pred_before, sensitive_features=sensitive,
-                           y_true=y_true, **common)
-    res = mitigate_and_assess(_estimator(), X, y_true, sensitive,
-                              y_pred_before=y_pred_before, **common)
+    res = mitigate_and_assess(
+        _estimator(), X, y_true, sensitive, y_pred_before=y_pred_before, **common
+    )
     crit = recommend_criterion(
-        harm_type=harm_type, intervention=intervention,
-        base_rates_differ=base_rates_differ, legal_context=legal_context,
+        harm_type=harm_type,
+        intervention=intervention,
+        base_rates_differ=base_rates_differ,
+        legal_context=legal_context,
     ).to_dict()
     return RunResult(
-        title=title, criterion=crit, baseline_evidence=baseline,
-        mitigation=res["mitigation"], accuracy_tradeoff=res["accuracy_tradeoff"],
-        before_after=res["before_after"], evidence=res["evidence"],
+        title=title,
+        criterion=crit,
+        baseline_evidence=baseline,
+        mitigation=res["mitigation"],
+        accuracy_tradeoff=res["accuracy_tradeoff"],
+        before_after=res["before_after"],
+        evidence=res["evidence"],
     )
 
 
-def run_scenario(scenario: Scenario, timestamp: Optional[str] = None) -> RunResult:
+def run_scenario(scenario: Scenario, timestamp: str | None = None) -> RunResult:
     """Run one of the example scenarios end to end."""
     s = scenario
     result = analyze(
-        s.X, s.y_true, s.sensitive, title=s.title, favorable_label=s.favorable_label,
-        harm_type=s.harm_type, intervention=s.intervention,
-        base_rates_differ=s.base_rates_differ, legal_context=s.legal_context,
-        dataset_id=s.dataset_id, model_id=s.model_id, seed=s.seed, timestamp=timestamp,
+        s.X,
+        s.y_true,
+        s.sensitive,
+        title=s.title,
+        favorable_label=s.favorable_label,
+        harm_type=s.harm_type,
+        intervention=s.intervention,
+        base_rates_differ=s.base_rates_differ,
+        legal_context=s.legal_context,
+        dataset_id=s.dataset_id,
+        model_id=s.model_id,
+        seed=s.seed,
+        timestamp=timestamp,
     )
     result.scenario = s
     return result
@@ -339,12 +370,12 @@ def analyze_frame(
     df: pd.DataFrame,
     label_col: str,
     sensitive_cols: Sequence[str],
-    pred_col: Optional[str] = None,
+    pred_col: str | None = None,
     *,
     intervention: str = "assistive",
     base_rates_differ: bool = True,
     dataset_id: str = "uploaded_csv",
-    timestamp: Optional[str] = None,
+    timestamp: str | None = None,
 ) -> RunResult:
     """Run the analysis on a table. Features are the numeric columns that are not the
     label, the prediction or a protected attribute. ``pred_col`` (optional) holds the
@@ -355,8 +386,10 @@ def analyze_frame(
     skip = {label_col, pred_col, *sensitive_cols}
     features = [c for c in df.select_dtypes("number").columns if c not in skip]
     if not features:
-        raise ValueError("no numeric feature columns left once label, prediction and "
-                         "sensitive columns are excluded")
+        raise ValueError(
+            "no numeric feature columns left once label, prediction and "
+            "sensitive columns are excluded"
+        )
     clean = df.dropna(subset=[label_col, *sensitive_cols, *features])
     if len(clean) < 20:
         raise ValueError("need at least 20 complete rows")
@@ -366,8 +399,14 @@ def analyze_frame(
     sensitive = {c: clean[c].astype(str).to_numpy() for c in sensitive_cols}
     y_pred = clean[pred_col].astype(int).to_numpy() if pred_col else None
     return analyze(
-        clean[features].to_numpy(dtype=float), y, sensitive, title="Your data",
-        intervention=intervention, base_rates_differ=base_rates_differ,
-        dataset_id=dataset_id, model_id=pred_col or "logistic_regression_baseline",
-        timestamp=timestamp, y_pred_before=y_pred,
+        clean[features].to_numpy(dtype=float),
+        y,
+        sensitive,
+        title="Your data",
+        intervention=intervention,
+        base_rates_differ=base_rates_differ,
+        dataset_id=dataset_id,
+        model_id=pred_col or "logistic_regression_baseline",
+        timestamp=timestamp,
+        y_pred_before=y_pred,
     )

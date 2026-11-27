@@ -1,7 +1,8 @@
 """MitigateYourBias: detect bias, apply a mitigation, and produce EU AI Act evidence.
 
 Detects group-fairness gaps in model decisions against protected attributes, narrows them
-with reweighing or group thresholds, and writes a short evidence report for EU AI Act Art. 10 and Art. 15.
+with reweighing or group thresholds, and writes a short evidence report for the EU AI Act
+(Art. 10 and Art. 15).
 """
 
 __version__ = "0.1.0"
@@ -13,8 +14,21 @@ from .metrics import METRIC_DEFS, FairnessResult, GroupResult, compute_metrics
 from .mitigation import group_thresholds, reweighing
 
 __all__ = [
-    "compute_metrics", "FairnessResult", "GroupResult", "METRIC_DEFS",
-    "recommend_criterion", "evaluate_thresholds", "DEFAULT_THRESHOLDS",
-    "reweighing", "build_evidence", "to_markdown", "evidence_hash", "ARTICLE_MAP",
-    "detect_bias", "compare", "mitigate_and_assess", "__version__",
+    "compute_metrics",
+    "FairnessResult",
+    "GroupResult",
+    "METRIC_DEFS",
+    "recommend_criterion",
+    "evaluate_thresholds",
+    "DEFAULT_THRESHOLDS",
+    "reweighing",
+    "group_thresholds",
+    "build_evidence",
+    "to_markdown",
+    "evidence_hash",
+    "ARTICLE_MAP",
+    "detect_bias",
+    "compare",
+    "mitigate_and_assess",
+    "__version__",
 ]

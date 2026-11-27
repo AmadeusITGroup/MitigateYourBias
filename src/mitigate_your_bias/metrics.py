@@ -19,11 +19,11 @@ References
 - Calibration by group: Kleinberg et al. 2016 (arXiv:1609.05807).
 - Wilson score interval: Wilson 1927, J. Am. Stat. Assoc. 22(158):209-212.
 """
+
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from itertools import product
-from typing import Optional, Sequence
 
 import numpy as np
 
@@ -40,7 +40,8 @@ METRIC_DEFS: dict[str, dict] = {
         "aiact": ["Art. 10(2)(f)", "Art. 10(2)(g)"],
     },
     "disparate_impact_ratio": {
-        "definition": "min_a selection_rate(a) / max_a selection_rate(a); >= 0.8 passes the four-fifths rule.",
+        "definition": "min_a selection_rate(a) / max_a selection_rate(a); "
+        ">= 0.8 passes the four-fifths rule.",
         "citation": "Feldman et al. 2015, arXiv:1412.3756",
         "aiact": ["Art. 10(2)(f)"],
     },
@@ -60,19 +61,21 @@ METRIC_DEFS: dict[str, dict] = {
         "aiact": ["Art. 15"],
     },
     "accuracy_difference": {
-        "definition": "max_a accuracy(a) - min_a accuracy(a); disaggregated performance (robustness).",
+        "definition": "max_a accuracy(a) - min_a accuracy(a); "
+        "disaggregated performance (robustness).",
         "citation": "EU AI Act Art. 15; Mitchell et al. 2019, arXiv:1810.03993",
         "aiact": ["Art. 15"],
     },
     "average_odds_difference": {
         "definition": "0.5 * [(FPR_unpriv - FPR_priv) + (TPR_unpriv - TPR_priv)] vs the "
-                      "reference (privileged) group; signed, 0 is parity.",
-        "citation": "Hardt et al. 2016, arXiv:1610.02413; AIF360 (Bellamy et al. 2018, arXiv:1810.01943)",
+        "reference (privileged) group; signed, 0 is parity.",
+        "citation": "Hardt et al. 2016, arXiv:1610.02413; "
+        "AIF360 (Bellamy et al. 2018, arXiv:1810.01943)",
         "aiact": ["Art. 15", "Art. 10(2)(g)"],
     },
     "calibration_difference": {
         "definition": "max_a cal(a) - min_a cal(a) where cal(a) = P(Y_hat=1|A=a) - P(Y=1|A=a); "
-                      "spread of the per-group calibration gap (predicted vs. observed positive rate).",
+        "spread of the per-group calibration gap (predicted vs. observed positive rate).",
         "citation": "Kleinberg et al. 2016, arXiv:1609.05807",
         "aiact": ["Art. 15"],
     },
@@ -82,7 +85,7 @@ METRIC_DEFS: dict[str, dict] = {
 _Z_95 = 1.959963985
 
 
-def _wilson_ci(k: int, n: int, z: float = _Z_95) -> Optional[list]:
+def _wilson_ci(k: int, n: int, z: float = _Z_95) -> list | None:
     """Wilson (1927) score confidence interval for a binomial proportion k/n.
 
     Preferred over the normal (Wald) interval for small n and extreme p because it stays
@@ -111,15 +114,15 @@ class GroupResult:
     group: str
     n: int
     selection_rate: float
-    tpr: Optional[float] = None
-    fpr: Optional[float] = None
-    fnr: Optional[float] = None
-    ppv: Optional[float] = None
-    accuracy: Optional[float] = None
-    base_rate: Optional[float] = None          # P(Y = 1 | A = a); observed favorable rate
-    calibration: Optional[float] = None        # selection_rate - base_rate (calibration gap)
+    tpr: float | None = None
+    fpr: float | None = None
+    fnr: float | None = None
+    ppv: float | None = None
+    accuracy: float | None = None
+    base_rate: float | None = None  # P(Y = 1 | A = a); observed favorable rate
+    calibration: float | None = None  # selection_rate - base_rate (calibration gap)
     # Wilson score 95% CIs per rate: {rate_name: [lower, upper]}; Art. 15 uncertainty bounds.
-    confidence_intervals: Optional[dict] = None
+    confidence_intervals: dict | None = None
 
     def to_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if v is not None}
@@ -127,12 +130,12 @@ class GroupResult:
 
 @dataclass
 class FairnessResult:
-    metrics: dict[str, float]                 # scalar disparities
+    metrics: dict[str, float]  # scalar disparities
     by_group: list[GroupResult]
     protected_attributes: list[str]
     favorable_label: int = 1
-    worst_group: Optional[str] = None
-    reference_group: Optional[str] = None
+    worst_group: str | None = None
+    reference_group: str | None = None
     notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -154,7 +157,7 @@ def _as_int_array(a, name: str) -> np.ndarray:
     return arr
 
 
-def _group_labels(sensitive, attr_names: Optional[Sequence[str]]) -> tuple[np.ndarray, list[str]]:
+def _group_labels(sensitive, attr_names: Sequence[str] | None) -> tuple[np.ndarray, list[str]]:
     """Normalize sensitive features (1D, 2D array, or dict) to a single string label per
     row (intersectional when more than one attribute is supplied)."""
     if isinstance(sensitive, dict):
@@ -170,10 +173,9 @@ def _group_labels(sensitive, attr_names: Optional[Sequence[str]]) -> tuple[np.nd
             names = list(attr_names) if attr_names else [f"attr{i}" for i in range(arr.shape[1])]
     if len(names) != len(cols):
         raise ValueError("attribute names length must match number of sensitive columns")
-    labels = np.array([
-        " & ".join(f"{n}={c[i]}" for n, c in zip(names, cols))
-        for i in range(len(cols[0]))
-    ])
+    labels = np.array(
+        [" & ".join(f"{n}={c[i]}" for n, c in zip(names, cols)) for i in range(len(cols[0]))]
+    )
     return labels, names
 
 
@@ -181,9 +183,9 @@ def compute_metrics(
     y_pred,
     sensitive_features,
     y_true=None,
-    attribute_names: Optional[Sequence[str]] = None,
+    attribute_names: Sequence[str] | None = None,
     favorable_label: int = 1,
-    reference_group: Optional[str] = None,
+    reference_group: str | None = None,
     min_group_size: int = 1,
 ) -> FairnessResult:
     """Compute group-fairness metrics.
@@ -245,7 +247,7 @@ def compute_metrics(
     if not results:
         raise ValueError("no groups met min_group_size")
 
-    def _spread(vals: list[Optional[float]]) -> Optional[float]:
+    def _spread(vals: list[float | None]) -> float | None:
         v = [x for x in vals if x is not None]
         return round(max(v) - min(v), 4) if len(v) >= 2 else None
 

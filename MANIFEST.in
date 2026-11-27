@@ -1,0 +1,10 @@
+include README.md
+include LICENSE
+include CHANGELOG.md
+include requirements.txt
+include .env.example
+recursive-include src/mitigate_your_bias/webapp *.py *.toml
+recursive-include src/mitigate_your_bias/webapp/.streamlit *.toml
+recursive-include examples *.py *.csv
+recursive-include tests *.py
+global-exclude __pycache__ *.py[cod] .env
