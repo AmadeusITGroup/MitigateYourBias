@@ -5,7 +5,7 @@ with reweighing or group thresholds, and writes a short evidence report for the 
 (Art. 10 and Art. 15).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.1"
 
 from .criteria import DEFAULT_THRESHOLDS, evaluate_thresholds, recommend_criterion
 from .detect import compare, detect_bias, mitigate_and_assess

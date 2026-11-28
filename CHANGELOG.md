@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- README rewritten in a shorter, plainer style.
+- Packaging fixes: single publish workflow, tracked `__pycache__` files removed.
+- Detection fix for the evidence report.
+
 ## 0.1.0
 
 First release.
