@@ -47,7 +47,7 @@ It does not train your production model, handle images or text, or tell you whet
 
 ## Optional: plain-language explanations
 
-`explain` and `--explain` use an Azure OpenAI deployment of gpt-4.1-mini. Copy `.env.example` to `.env` and set `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` and `MODEL_DEPLOYMENT_NAME`. Only the metrics are sent, never the rows of your data. Without these settings the tool prints a short note and carries on.
+`explain` and `--explain` use an Azure OpenAI deployment of gpt-6-luna. Copy `.env.example` to `.env` and set `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` and `MODEL_DEPLOYMENT_NAME`. Only the metrics are sent, never the rows of your data. Without these settings the tool prints a short note and carries on.
 
 ## EU AI Act, in one paragraph
 
