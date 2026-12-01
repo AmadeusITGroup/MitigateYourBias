@@ -288,7 +288,7 @@ class TestEvidence(unittest.TestCase):
             timestamp="2026-08-24T00:00:00+00:00",
         )
         md = to_markdown(ev)
-        self.assertIn("Compliance Evidence", md)
+        self.assertIn("Fairness evidence report", md)
         self.assertIn("| Metric |", md)
 
 

@@ -42,3 +42,8 @@ def test_explain_never_raises(monkeypatch):
         raise RuntimeError("boom")
 
     assert llm_client.explain_evidence(_evidence(), client=_client(create), retries=2) is None
+
+
+def test_default_model_is_the_documented_deployment(monkeypatch):
+    monkeypatch.delenv("MODEL_DEPLOYMENT_NAME", raising=False)
+    assert llm_client.model_name() == "6-luna"

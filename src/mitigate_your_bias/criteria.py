@@ -1,10 +1,10 @@
-"""Fairness-criterion selection and the impossibility constraints.
+"""Fairness criterion selection.
 
-A compliance tool must not silently pick a fairness metric: demographic parity,
-equalized odds, and calibration are mutually incompatible except in degenerate cases
-(Chouldechova 2017, arXiv:1703.00056; Kleinberg et al. 2016, arXiv:1609.05807). This
-module turns that into an explicit, justified choice — the "fairness tree" — and records
-the justification for the Annex IV technical file.
+Demographic parity, equalized odds and predictive parity cannot all hold at the same time
+unless base rates are equal across groups or the classifier is perfect (Chouldechova 2017,
+arXiv:1703.00056; Kleinberg et al. 2016, arXiv:1609.05807). This module therefore asks a few
+plain questions about the decision, picks one primary criterion, and records the reason so
+that the choice can be read and challenged in the report.
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ CRITERION_METRIC = {
 }
 
 INCOMPATIBILITY = (
-    "Demographic parity, equalized odds, and calibration/predictive parity cannot all "
-    "hold simultaneously unless base rates are equal across groups or the classifier is "
-    "perfect (Chouldechova 2017; Kleinberg et al. 2016). Optimize ONE primary criterion "
-    "and report the others as diagnostics."
+    "Demographic parity, equalized odds and predictive parity cannot all hold at the same "
+    "time unless base rates are equal across groups or the classifier is perfect "
+    "(Chouldechova 2017; Kleinberg et al. 2016). One primary criterion is therefore chosen "
+    "and the other metrics are reported as diagnostics. The choice is a policy decision."
 )
 
 
@@ -57,17 +57,18 @@ def recommend_criterion(
     base_rates_differ: whether the favorable-outcome base rate differs across groups.
     legal_context: optional free text (e.g. "EU non-discrimination, hiring").
 
-    The decision tree (following Aequitas' fairness-tree logic and the impossibility
-    results) is evaluated in order:
+    The questions are asked in this order, which follows the fairness tree used by Aequitas
+    and the impossibility results above:
 
-    1. **Legal/representation mandate** (from ``legal_context``) -> demographic parity:
-       equal selection rates are required regardless of base rates.
+    1. **A stated equal-selection requirement** (found in ``legal_context``) -> demographic
+       parity: the organisation has said that selection rates should match across groups,
+       whatever the base rates. This is a policy input, not a general legal rule.
     2. **Base rates do not differ** -> demographic parity: the impossibility result
        dissolves when base rates are equal, so parity is achievable without trading off the
        error-based criteria (Chouldechova 2017; Kleinberg et al. 2016).
     3. **Quality-of-service harm** (the system simply works worse for some groups) ->
-       equalized odds: equalize the *error rates* so predictive quality is consistent
-       across subpopulations (an accuracy/error-parity concern, EU AI Act Art. 15).
+       equalized odds: equalize the *error rates* so that the system works about as well
+       for every group.
     4. **Allocative harm** -> branch on who bears the error cost:
        - punitive intervention -> equalized odds (false positives -> a wrongful burden);
        - assistive intervention -> equal opportunity (false negatives -> a denied benefit);
@@ -78,8 +79,8 @@ def recommend_criterion(
         return CriterionRecommendation(
             "demographic_parity",
             CRITERION_METRIC["demographic_parity"],
-            "Legal/representation mandate requires equal selection rates across groups "
-            "regardless of base rates.",
+            "An equal-selection requirement is stated for this decision, so demographic parity "
+            "is used: selection rates should match across groups regardless of base rates.",
             "Dwork et al. 2012, arXiv:1104.3913",
         )
 
@@ -98,8 +99,8 @@ def recommend_criterion(
             "equalized_odds",
             CRITERION_METRIC["equalized_odds"],
             "Quality-of-service harm means the system performs unequally across groups; "
-            "equalized odds equalizes both error rates so predictive quality is consistent "
-            "across subpopulations (Art. 15 accuracy/robustness).",
+            "equalized odds equalizes both error rates so that the system works about as well "
+            "for every group.",
             "Hardt et al. 2016, arXiv:1610.02413",
         )
 
@@ -132,19 +133,22 @@ def recommend_criterion(
     )
 
 
-# Pass thresholds per metric (difference metrics: lower is better; ratio: higher).
+# Default pass thresholds, chosen by this tool and not taken from any law. Difference metrics
+# pass when they are at or below the value; the ratio passes when it is at or above it.
+# The 0.8 ratio is the US "four-fifths rule" (29 CFR 1607.4(D)); the 0.1 values are rules of
+# thumb. Callers can pass their own thresholds. See docs/metrics.md.
 DEFAULT_THRESHOLDS = {
     "demographic_parity_difference": 0.1,
     "equal_opportunity_difference": 0.1,
     "equalized_odds_difference": 0.1,
     "predictive_parity_difference": 0.1,
     "accuracy_difference": 0.1,
-    "average_odds_difference": 0.1,  # signed metric -> compared by magnitude
+    "average_odds_difference": 0.1,  # signed metric, compared by magnitude
     "calibration_difference": 0.1,
-    "disparate_impact_ratio": 0.8,  # four-fifths rule (>= passes)
+    "disparate_impact_ratio": 0.8,  # US four-fifths rule, passes when >= 0.8
 }
 
-# Metrics that can take either sign (a wrong direction is still unfair): tested by |value|.
+# Metrics that can take either sign (a gap in either direction is a gap): tested by magnitude.
 SIGNED_METRICS = frozenset({"average_odds_difference"})
 
 
@@ -163,7 +167,7 @@ def evaluate_thresholds(
         if name == "disparate_impact_ratio":
             passed, direction = value >= limit, ">="
         elif name in SIGNED_METRICS:
-            passed, direction = abs(value) <= limit, "|·| <="
+            passed, direction = abs(value) <= limit, "abs <="
         else:
             passed, direction = value <= limit, "<="
         out[name] = {

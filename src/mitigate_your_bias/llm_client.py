@@ -13,13 +13,15 @@ import time
 
 from dotenv import find_dotenv, load_dotenv
 
-DEFAULT_MODEL = "gpt-4.1-mini"
+# Name of the Azure OpenAI deployment used when MODEL_DEPLOYMENT_NAME is not set.
+DEFAULT_MODEL = "6-luna"
 
 SYSTEM_PROMPT = (
     "You explain AI fairness test results to a non-technical reader. Use short, plain "
     "sentences. Say what was measured, which group is served worst, whether the main "
     "criterion passed, and what changed after mitigation. Mention EU AI Act Art. 10 "
-    "(data and bias) and Art. 15 (accuracy across groups) once. Do not invent numbers. "
+    "(data and bias) and Art. 15 (accuracy and robustness) at most once, and say that the "
+    "result supports documentation and does not show compliance. Do not invent numbers. "
     "Maximum 150 words."
 )
 
@@ -83,7 +85,9 @@ def explain_evidence(
             )
             return (resp.choices[0].message.content or "").strip() or None
         except Exception as exc:  # never fatal
-            print(f"  [attempt {attempt + 1}/{retries}] explanation failed: {type(exc).__name__}")
+            print(f"  Attempt {attempt + 1} of {retries} failed ({type(exc).__name__}).")
             if attempt < retries - 1:
                 time.sleep(1)
+            else:
+                print("  Please check the endpoint, the deployment name and the network.")
     return None

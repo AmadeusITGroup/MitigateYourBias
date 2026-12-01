@@ -27,7 +27,7 @@ def test_version(capsys):
 @pytest.mark.parametrize("key", sorted(SCENARIOS))
 def test_demo_writes_report(key, tmp_path, capsys):
     assert main(["demo", key, "--out", str(tmp_path)]) == 0
-    assert (tmp_path / f"{key}_report.md").read_text().startswith("# Bias")
+    assert (tmp_path / f"{key}_report.md").read_text().startswith("# Fairness evidence report")
     assert json.loads((tmp_path / f"{key}_evidence.json").read_text())["schema"]
     assert "Before -> after" in capsys.readouterr().out
 

@@ -1,8 +1,8 @@
-"""MitigateYourBias: detect bias, apply a mitigation, and produce EU AI Act evidence.
+"""MitigateYourBias: measure group gaps in decisions, apply a mitigation, and write evidence.
 
-Detects group-fairness gaps in model decisions against protected attributes, narrows them
-with reweighing or group thresholds, and writes a short evidence report for the EU AI Act
-(Art. 10 and Art. 15).
+The package measures group-fairness gaps in model decisions for protected attributes, narrows
+them with reweighing or group thresholds, and writes a short report that can support
+documentation for EU AI Act Articles 10 and 15. The report does not show compliance by itself.
 """
 
 __version__ = "0.2.1"

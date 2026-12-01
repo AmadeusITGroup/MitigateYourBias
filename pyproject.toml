@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "MitigateYourBias"
 dynamic = ["version"]  # single source: mitigate_your_bias.__version__
-description = "Find bias in model decisions, reduce it, and write the EU AI Act evidence report"
+description = "Measure group gaps in model decisions, apply a mitigation, and write supporting evidence for EU AI Act Articles 10 and 15"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -49,7 +49,7 @@ mitigate-bias = "mitigate_your_bias.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/AmadeusITGroup/MitigateYourBias"
-Repository = "https://github.com/AmadeusITGroup/MitigateYourBias"
+Documentation = "https://github.com/AmadeusITGroup/MitigateYourBias/tree/main/docs"
 "Bug Tracker" = "https://github.com/AmadeusITGroup/MitigateYourBias/issues"
 Changelog = "https://github.com/AmadeusITGroup/MitigateYourBias/blob/main/CHANGELOG.md"
 
@@ -60,7 +60,7 @@ version = {attr = "mitigate_your_bias.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-mitigate_your_bias = ["webapp/*.py", "webapp/.streamlit/*.toml"]
+mitigate_your_bias = ["webapp/*.py"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

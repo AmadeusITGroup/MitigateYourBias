@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an addition or a change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do
+      description: Please describe the situation you are trying to handle. The package is small on purpose, so the context helps us judge the fit.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: If you have a way to solve it in mind, please describe it here.

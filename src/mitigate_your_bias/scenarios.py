@@ -3,15 +3,15 @@
 Each generator returns a :class:`Scenario`: features, ground-truth labels, protected
 attributes and a few plain-language facts about the decision. The data carries a
 deliberately injected bias, so a naive model trained on it is measurably unfair and
-a mitigation narrows the gap. Nothing here is real personal data: it is a reproducible
-teaching fixture with a fixed seed.
+a mitigation narrows the gap. The data is synthetic: it is generated with a fixed seed and
+contains no real personal data.
 
-    1. ``hiring_screening``: CV shortlisting. High-risk (Annex III(4)(a)), so Art. 10 and
-       Art. 15 are mandatory. A benefit plus an equal-selection mandate selects
-       demographic parity.
-    2. ``travel_assistant``: who gets proactive help when a flight is disrupted. Not
-       high-risk, so Art. 95 (voluntary codes of conduct) applies. Missing someone is the
-       harm, so the tree selects equal opportunity.
+    1. ``hiring_screening``: CV shortlisting, a use case listed as high-risk in Annex
+       III(4)(a). The scenario assumes the employer has set an equal-selection target, so
+       the criterion is demographic parity.
+    2. ``travel_assistant``: who gets proactive help when a flight is disrupted. Not a listed
+       high-risk use; Art. 95 encourages voluntary codes of conduct. Missing someone is the
+       harm, so the criterion is equal opportunity.
 
 The CLI, the examples and the Streamlit app all call :func:`run_scenario` or
 :func:`analyze_frame`, so every surface shows the same computation.
@@ -41,7 +41,7 @@ class Scenario:
     ai_act_note: str  # why that scope, and what still applies
     X: np.ndarray  # feature matrix (n, d)
     y_true: np.ndarray  # binary ground-truth labels
-    sensitive: dict  # {attr_name: array} — protected attributes
+    sensitive: dict  # {attr_name: array}, the protected attributes
     feature_names: list  # column names for X
     favorable_label: int = 1  # which label is the "good" outcome for the person
     favorable_meaning: str = ""  # what the favorable outcome means to the person
@@ -76,19 +76,19 @@ def _sigmoid(z):
 
 
 # ---------------------------------------------------------------------------
-# Scenario 1 — CV screening / hiring shortlist   (HIGH-RISK · Annex III(4)(a))
+# Scenario 1: CV screening / hiring shortlist (high-risk use case, Annex III(4)(a))
 # ---------------------------------------------------------------------------
 def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
     """A CV-screening model that shortlists job applicants.
 
     Being shortlisted is a **benefit** (``assistive``), and the employer works under an
-    **equal-selection mandate** — so the fairness tree takes its *legal-mandate* branch and
-    selects **demographic parity** (equal selection rates across groups, whatever the base
-    rates). The classic pre-processing fix for a parity gap is **reweighing**
-    (Kamiran & Calders 2012) — the tool's native, numpy-only mitigation.
+    **equal-selection target** (a premise of this scenario, not a general legal rule), so the
+    fairness tree selects **demographic parity** (equal selection rates across groups, whatever
+    the base rates). A common pre-processing fix for a parity gap is **reweighing**
+    (Kamiran & Calders 2012), which this package implements with numpy only.
 
-    Injected bias: a *legitimate-looking proxy* — continuous-employment tenure, which is
-    lower for people who took career breaks — leaks group membership, and past shortlisting
+    Injected bias: a *legitimate-looking proxy*, continuous-employment tenure. It is lower
+    for people who took career breaks, so it leaks group membership, and past shortlisting
     under-selected those same people. A model fit on the raw data repeats both mistakes.
     """
     rng = np.random.default_rng(seed)
@@ -112,7 +112,7 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
     X = np.column_stack([skill, experience, tenure])
     return Scenario(
         key="hiring_screening",
-        title="Hiring — CV screening",
+        title="Hiring: CV screening",
         story=(
             "An employer uses a model to shortlist job applicants from their CVs. It scores "
             "an assessed skill signal, relevant experience, and how long the candidate has "
@@ -121,14 +121,14 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
         decision_question="Should this applicant be shortlisted?",
         bias_story=(
             "Continuous-employment tenure looks like a fair signal, but it is lower for "
-            "people who took career breaks — so it quietly leaks who they are, and past "
+            "people who took career breaks, so it quietly leaks who they are, and past "
             "shortlisting already under-selected them."
         ),
-        ai_act_scope="High-risk · Annex III(4)(a)",
+        ai_act_scope="High-risk use case, Annex III(4)(a)",
         ai_act_note=(
-            "Recruitment and selection of people is a listed high-risk use, so Art. 10 "
-            "(data governance and bias) and Art. 15 (accuracy across subpopulations) are "
-            "mandatory, and the evidence belongs in the Annex IV technical file."
+            "Recruitment and selection of people is listed as a high-risk use case, so Art. 10 "
+            "(data and data governance) and Art. 15 (accuracy, robustness and cybersecurity) "
+            "apply to it. The evidence can be attached to the Annex IV technical documentation."
         ),
         X=X,
         y_true=y_true,
@@ -139,11 +139,11 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
         harm_type="allocative",
         intervention="assistive",
         base_rates_differ=True,
-        legal_context="EU non-discrimination; employment; representation / equal-selection mandate",
-        method_label="Reweighing — pre-processing (Kamiran & Calders 2012)",
+        legal_context="employment; the employer set a representation target for equal selection",
+        method_label="Reweighing, pre-processing (Kamiran & Calders 2012)",
         method_why=(
             "Reweighing re-balances the training data so group and outcome become "
-            "independent — the standard way to close a selection-rate (parity) gap, and it "
+            "independent. It is a common way to narrow a selection-rate (parity) gap, and it "
             "needs nothing but numpy."
         ),
         dataset_id="synthetic_hiring_v1",
@@ -158,45 +158,45 @@ def make_hiring_screening(seed: int = 7, n: int = 4000) -> Scenario:
 
 
 # ---------------------------------------------------------------------------
-# Scenario 2 — AI digital travel assistant   (NOT high-risk · voluntary, Art. 95)
+# Scenario 2: AI digital travel assistant (not a listed high-risk use; Art. 95 applies)
 # ---------------------------------------------------------------------------
 def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
     """An AI travel assistant that decides **who gets proactive help** when a flight is
     disrupted (auto-rebooking plus a callback from a human agent).
 
     Getting help is a **benefit** (``assistive``), so the harm that matters is the *missed*
-    traveller — someone who needed help and never got offered it. That is a false negative,
+    traveller, someone who needed help and never got offered it. That is a false negative,
     so the fairness tree selects **equal opportunity**: among the travellers who genuinely
     needed help, every group should be found at the same rate. The mitigation is
     **per-group thresholds**, which set the bar so each group is found at the same rate.
 
-    Injected bias: the assistant ranks need by **in-app engagement**. That looks sensible —
-    engaged users really do signal need — but older travellers and non-native speakers phone
-    the call centre instead of tapping in the app. Their engagement stays flat and low no
+    Injected bias: the assistant ranks need by **in-app engagement**. That looks sensible,
+    because engaged users really do signal need, but older travellers and non-native speakers
+    phone the call centre instead of tapping in the app. Their engagement stays flat and low no
     matter how badly the trip is going, so the model overlooks exactly the travellers who
     find self-service hardest. The proxy is broken for the people who need help most.
 
     Fairness criteria cannot all hold at once when groups need help at different rates
-    (Chouldechova 2017; Kleinberg 2016), so the report treats equal opportunity as the
+    (Chouldechova 2017; Kleinberg et al. 2016), so the report treats equal opportunity as the
     primary criterion and lists the rest as diagnostics.
     """
     rng = np.random.default_rng(seed)
 
     age_group = rng.choice(["under_60", "60_plus"], size=n, p=[0.7, 0.3])
     language = rng.choice(["native", "non_native"], size=n, p=[0.65, 0.35])
-    # Travellers for whom self-service is hardest — they phone rather than tap.
+    # Travellers for whom self-service is hardest: they phone rather than tap.
     hard_to_self_serve = (age_group == "60_plus") | (language == "non_native")
 
     complexity = rng.normal(0, 1, n)  # multi-leg itinerary, tight connection
     severity = rng.normal(0, 1, n)  # how badly the flight is disrupted
 
-    # Who *genuinely* needs proactive help: complex trip, severe disruption — and a little
+    # Who *genuinely* needs proactive help: complex trip, severe disruption, and a little
     # more often the travellers who cannot easily rebook themselves.
     latent = 0.9 * complexity + 0.8 * severity + 0.6 * hard_to_self_serve
     y_true = (rng.random(n) < _sigmoid(latent - 0.3)).astype(int)
 
     # The broken proxy: in-app engagement tracks real need for self-servers, but sits flat
-    # and low for the travellers who call instead — regardless of how bad their trip is.
+    # and low for the travellers who call instead, regardless of how bad their trip is.
     engagement = np.where(
         hard_to_self_serve,
         -2.0 + 0.15 * latent,  # flat & low: they phone, they don't tap
@@ -204,7 +204,7 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
     )  # genuinely informative
     engagement = engagement + rng.normal(0, 0.7, n)
 
-    # The assistant only sees the itinerary partially, so the honest signals are noisy —
+    # The assistant only sees the itinerary partially, so the honest signals are noisy,
     # which is exactly why the model leans so hard on the engagement proxy.
     complexity_obs = complexity + rng.normal(0, 1.4, n)
     severity_obs = severity + rng.normal(0, 1.4, n)
@@ -212,26 +212,26 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
     X = np.column_stack([complexity_obs, severity_obs, engagement])
     return Scenario(
         key="travel_assistant",
-        title="Travel — AI trip-disruption assistant",
+        title="Travel: AI trip-disruption assistant",
         story=(
             "A digital travel assistant helps travellers when a flight is cancelled or badly "
-            "delayed. It predicts who needs proactive help — automatic rebooking plus a "
-            "callback from a human agent — from the itinerary, how bad the disruption is, "
+            "delayed. It predicts who needs proactive help (automatic rebooking plus a "
+            "callback from a human agent) from the itinerary, how bad the disruption is, "
             "and how much the traveller engages in the app."
         ),
         decision_question="Should this traveller be offered proactive rebooking help?",
         bias_story=(
             "The assistant treats in-app engagement as a sign of need. But older travellers "
             "and non-native speakers phone the call centre instead of tapping in the app, so "
-            "their engagement stays low however bad the trip is — and the model overlooks "
+            "their engagement stays low however bad the trip is, and the model overlooks "
             "exactly the people who find self-service hardest."
         ),
-        ai_act_scope="Not high-risk · voluntary (Art. 95)",
+        ai_act_scope="Not a listed high-risk use, voluntary codes of conduct (Art. 95)",
         ai_act_note=(
-            "A consumer travel assistant is not an Annex III high-risk system, so Art. 10 "
-            "and Art. 15 are not mandatory here. Art. 95 invites providers to apply those "
-            "same requirements voluntarily through codes of conduct — which is what this "
-            "evidence demonstrates. Art. 50 (tell people they are talking to an AI) and EU "
+            "A consumer travel assistant is not listed as an Annex III high-risk use case, so "
+            "Art. 10 and Art. 15 do not apply to it directly. Art. 95 encourages codes of "
+            "conduct for applying such requirements voluntarily, and this evidence can support "
+            "one. Art. 50 (telling people they are interacting with an AI system) and EU "
             "non-discrimination law apply regardless."
         ),
         X=X,
@@ -244,7 +244,7 @@ def make_travel_assistant(seed: int = 21, n: int = 4000) -> Scenario:
         intervention="assistive",
         base_rates_differ=True,
         legal_context="consumer service; EU non-discrimination; accessibility",
-        method_label="Group thresholds — post-processing (Hardt et al. 2016)",
+        method_label="Group thresholds, post-processing (simplified from Hardt et al. 2016)",
         method_why=(
             "Equal opportunity is about who gets found among those who need help. One "
             "decision threshold per group fixes that directly, after training, without "
@@ -378,24 +378,35 @@ def analyze_frame(
     timestamp: str | None = None,
 ) -> RunResult:
     """Run the analysis on a table. Features are the numeric columns that are not the
-    label, the prediction or a protected attribute. ``pred_col`` (optional) holds the
-    existing model's predictions, used as the baseline instead of a fresh model."""
+    label, the prediction or a protected attribute. ``pred_col`` (optional) holds your
+    model's predictions, used for the "before" values. The "after" values always come from
+    a logistic regression trained on the numeric columns, and all values are computed on the
+    rows given, without a held-out split."""
     for col in [label_col, *sensitive_cols, *([pred_col] if pred_col else [])]:
         if col not in df.columns:
-            raise ValueError(f"column {col!r} not found; available: {list(df.columns)}")
+            raise ValueError(
+                f"Column {col!r} was not found in the file. Available columns: "
+                f"{', '.join(map(str, df.columns))}."
+            )
     skip = {label_col, pred_col, *sensitive_cols}
     features = [c for c in df.select_dtypes("number").columns if c not in skip]
     if not features:
         raise ValueError(
-            "no numeric feature columns left once label, prediction and "
-            "sensitive columns are excluded"
+            "No numeric feature columns are left once the outcome, prediction and "
+            "protected columns are set aside. Please add at least one numeric column."
         )
     clean = df.dropna(subset=[label_col, *sensitive_cols, *features])
     if len(clean) < 20:
-        raise ValueError("need at least 20 complete rows")
+        raise ValueError(
+            f"At least 20 complete rows are needed to compare groups; this file has "
+            f"{len(clean)} after removing rows with missing values."
+        )
     y = clean[label_col].astype(int).to_numpy()
     if set(np.unique(y)) - {0, 1}:
-        raise ValueError(f"label column {label_col!r} must hold 0/1 values")
+        raise ValueError(
+            f"The outcome column {label_col!r} should contain only 0 and 1. Please check the "
+            "file or choose another column."
+        )
     sensitive = {c: clean[c].astype(str).to_numpy() for c in sensitive_cols}
     y_pred = clean[pred_col].astype(int).to_numpy() if pred_col else None
     return analyze(

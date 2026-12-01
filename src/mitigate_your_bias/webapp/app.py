@@ -12,10 +12,11 @@ from mitigate_your_bias.evidence import to_markdown
 from mitigate_your_bias.llm_client import credentials_available, explain_evidence, model_name
 from mitigate_your_bias.scenarios import SCENARIOS, analyze_frame, run_scenario
 
-st.set_page_config(page_title="MitigateYourBias", page_icon="⚖️", layout="wide")
+st.set_page_config(page_title="MitigateYourBias", layout="wide")
 st.title("MitigateYourBias")
 st.caption(
-    f"v{__version__} · Detect bias, apply a mitigation, get EU AI Act Art. 10 and Art. 15 evidence."
+    f"Version {__version__}. Measure group gaps in decisions, apply a mitigation and write "
+    "supporting evidence for EU AI Act Articles 10 and 15."
 )
 
 
@@ -34,7 +35,7 @@ def show_result(run) -> None:
     primary = run.criterion["primary_metric"]
     rows = [
         {
-            "metric": ("★ " if k == primary else "") + k,
+            "metric": k + (" (primary)" if k == primary else ""),
             "before": v["before"],
             "after": v["after"],
             "change": v["delta"],
@@ -43,8 +44,9 @@ def show_result(run) -> None:
     ]
     st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
     st.caption(
-        "★ marks the primary criterion. For difference metrics lower is better; "
-        "for disparate_impact_ratio higher is better (pass at 0.8)."
+        "The primary criterion is marked. For difference metrics lower is better. For "
+        "disparate_impact_ratio higher is better. The default thresholds (0.1 for differences, "
+        "0.8 for the ratio) are chosen by this tool and are not legal limits."
     )
 
 
@@ -55,10 +57,14 @@ tab_demo, tab_data, tab_mitigate, tab_evidence = st.tabs(
 # --- Tab 1: Demo -----------------------------------------------------------
 with tab_demo:
     st.subheader("Try an example scenario")
+    st.caption(
+        "The example scenarios use synthetic data generated with a fixed seed. "
+        "They contain no real personal data."
+    )
     key = st.selectbox("Scenario", sorted(SCENARIOS), key="scenario")
     scenario = SCENARIOS[key]()
     st.write(scenario.story)
-    st.info(f"**Injected bias:** {scenario.bias_story}")
+    st.info(f"**Bias injected on purpose:** {scenario.bias_story}")
     st.write(f"**AI Act scope:** {scenario.ai_act_scope}. {scenario.ai_act_note}")
     if st.button("Run demo", type="primary"):
         st.session_state["run"] = run_scenario(scenario)
@@ -69,7 +75,13 @@ with tab_demo:
 # --- Tab 2: Your data ------------------------------------------------------
 with tab_data:
     st.subheader("Load a table of decisions")
-    source = st.radio("Source", ["Sample CSV (hiring demo)", "Upload a CSV"], horizontal=True)
+    source = st.radio(
+        "Source",
+        ["Sample CSV (synthetic hiring data)", "Upload a CSV"],
+        horizontal=True,
+        help="The sample is generated data with no personal information. "
+        "An uploaded file is read locally and is not sent anywhere.",
+    )
     df = None
     if source.startswith("Sample"):
         df = SCENARIOS["hiring_screening"]().to_frame()
@@ -87,8 +99,14 @@ with tab_data:
             "Outcome column (0/1)", cols, index=cols.index("y_true") if "y_true" in cols else 0
         )
         default_sens = [c for c in ("sex", "age_group") if c in cols]
-        sensitive = st.multiselect("Protected columns", cols, default=default_sens)
-        pred = st.selectbox("Your model's predictions (optional)", ["(none)"] + cols)
+        sensitive = st.multiselect("Protected attribute columns", cols, default=default_sens)
+        pred = st.selectbox(
+            "Your model's predictions (optional)",
+            ["(none)"] + cols,
+            help="The 'before' values describe your model. The 'after' values describe a "
+            "logistic regression trained on the numeric columns, so the accuracy change also "
+            "reflects the change of model.",
+        )
         intervention = st.radio(
             "A positive decision is",
             ["assistive", "punitive"],
@@ -115,7 +133,7 @@ with tab_mitigate:
     if not cfg:
         st.info("Load data in the **Your data** tab first.")
     elif not cfg["sensitive"]:
-        st.warning("Pick at least one protected column in the **Your data** tab.")
+        st.warning("Please pick at least one protected attribute column in the **Your data** tab.")
     elif st.button("Detect and mitigate", type="primary"):
         try:
             st.session_state["run"] = analyze_frame(
@@ -152,10 +170,10 @@ with tab_evidence:
         if not credentials_available():
             st.caption(
                 "Optional. Add Azure OpenAI credentials to a .env file "
-                "(see .env.example) to enable it."
+                "(see .env.example) to enable it. Only aggregate values are sent, never rows."
             )
         elif st.button(f"Explain with {model_name()}"):
-            with st.spinner("Asking the model..."):
+            with st.spinner("Waiting for the explanation..."):
                 text = explain_evidence(run.evidence)
             st.write(
                 text or "The explanation service did not answer. The report above is complete."

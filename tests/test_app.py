@@ -40,4 +40,4 @@ def test_evidence_tab_shows_report_after_demo():
     at = _app()
     at.button[0].click().run()
     assert not at.exception
-    assert any("Bias & Fairness Compliance Evidence" in m.value for m in at.markdown)
+    assert any("Fairness evidence report" in m.value for m in at.markdown)

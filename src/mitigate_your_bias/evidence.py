@@ -1,14 +1,9 @@
-"""Turn fairness results into structured EU AI Act compliance evidence.
+"""Build a structured record of one fairness assessment.
 
-This is the layer no existing OSS fairness tool provides: it packages metrics,
-the criterion choice and its justification, before/after mitigation deltas, intersectional
-breakdowns, and full reproducibility metadata into a single artifact tagged to specific
-AI Act articles — ready to drop into the Annex IV technical file (Art. 11).
-
-Articles covered: Art. 10 (data governance / bias examination), Art. 15 (accuracy &
-robustness, incl. consistent performance across subpopulations), feeding Art. 9 (risk
-management), Art. 11 + Annex IV (technical documentation), Art. 12 (logging), Art. 72
-(post-market monitoring).
+The record holds the metrics, the criterion that was chosen and why, the values before and
+after a mitigation, details needed to repeat the run, and the EU AI Act articles each metric
+can inform. It can be attached to your own technical documentation. It does not replace that
+documentation, and it does not show that a system complies with the Act.
 """
 
 from __future__ import annotations
@@ -23,8 +18,8 @@ from . import __version__
 from .criteria import evaluate_thresholds
 from .metrics import METRIC_DEFS, FairnessResult
 
-# Which article each reported metric primarily evidences. Derived from the single canonical
-# source (``METRIC_DEFS`` in metrics.py) so the two cannot drift apart.
+# The articles each metric can inform, taken from ``METRIC_DEFS`` in metrics.py so that the two
+# cannot drift apart. The links are the authors' reading, not an official mapping.
 ARTICLE_MAP = {name: list(defn["aiact"]) for name, defn in METRIC_DEFS.items() if defn.get("aiact")}
 
 
@@ -53,7 +48,7 @@ def build_evidence(
     data_hash: str | None = None,
     timestamp: str | None = None,
 ) -> dict:
-    """Assemble the compliance-evidence record for a single fairness assessment.
+    """Assemble the evidence record for a single fairness assessment.
 
     ``criterion`` is the dict from ``criteria.recommend_criterion(...).to_dict()``.
     ``baseline_metrics`` (pre-mitigation) enables before/after deltas.
@@ -117,37 +112,48 @@ def build_evidence(
             "worst_group": result.worst_group,
             "reference_group": result.reference_group,
         },
-        "aiact_coverage": {
-            "Art. 10 (data governance & bias)": "examined",
-            "Art. 15 (accuracy & robustness across subpopulations)": (
-                "examined"
-                if any("Art. 15" in m["aiact_articles"] for m in per_metric)
-                else "not_covered"
+        "aiact_links": {
+            "mapping_basis": "authors' reading of the Act, not an official mapping",
+            "Art. 10(2)(f), (g)": (
+                "Group gaps were measured (point f)"
+                + (
+                    " and one mitigation was applied (point g)."
+                    if baseline_metrics
+                    else "; no mitigation is recorded here."
+                )
             ),
-            "Annex IV (technical documentation)": "this record is an input artifact",
+            "Art. 15(1), (3)": (
+                "Per-group accuracy and error rates are reported. They can inform the accuracy "
+                "metrics declared in the instructions for use."
+            ),
+            "Annex IV": "This record can be attached to technical documentation.",
         },
         "notes": result.notes,
     }
 
 
 def evidence_hash(y_pred, y_true=None, sensitive=None) -> str:
-    """Convenience: stable short hash of the evaluation inputs, for the audit trail."""
+    """A short fingerprint of the predictions, outcomes and group labels, for the audit trail."""
     return _array_hash(y_pred, y_true, sensitive)
 
 
 def to_markdown(evidence: dict) -> str:
-    """Render the evidence as a human-readable Markdown section for the technical file."""
+    """Render the evidence record as a Markdown report."""
     s = evidence["subject"]
+    repro = evidence["reproducibility"]
     lines = [
-        "# Bias & Fairness Compliance Evidence",
+        "# Fairness evidence report",
+        "",
+        "This report supports your documentation. It does not show or grant compliance with "
+        "the EU AI Act.",
         "",
         f"- **Model:** {s['model_id']}"
         + ("" if s["model_version"] == "unspecified" else f" (v{s['model_version']})"),
         f"- **Dataset:** {s['dataset_id']}",
-        f"- **Generated:** {evidence['generated_at']} · tool {evidence['tool']['version']}",
+        f"- **Generated:** {evidence['generated_at']}, tool version {evidence['tool']['version']}",
         f"- **Protected attributes:** {', '.join(evidence['protected_attributes'])}",
-        f"- **Data hash:** `{evidence['reproducibility']['data_hash']}` "
-        f"· seed {evidence['reproducibility']['seed']}",
+        f"- **Fingerprint of predictions, outcomes and groups:** `{repro['data_hash']}`, "
+        f"seed {repro['seed']}",
         "",
     ]
     crit = evidence.get("fairness_criterion")
@@ -162,15 +168,15 @@ def to_markdown(evidence: dict) -> str:
     lines += [
         "## Metrics",
         "",
-        "| Metric | Value | Threshold | Pass | Δ vs baseline | Articles |",
+        "| Metric | Value | Threshold | Result | Change vs baseline | Linked articles |",
         "|---|---|---|---|---|---|",
     ]
     for m in evidence["metrics"]:
         delta = m.get("delta", "")
-        thr = f"{m.get('direction','')} {m.get('threshold','')}" if "threshold" in m else "—"
-        pas = "✅" if m.get("passed") else ("❌" if m.get("passed") is False else "—")
+        thr = f"{m.get('direction','')} {m.get('threshold','')}" if "threshold" in m else "-"
+        res = "pass" if m.get("passed") else ("fail" if m.get("passed") is False else "-")
         lines.append(
-            f"| {m['metric']} | {m['value']} | {thr} | {pas} | {delta} | "
+            f"| {m['metric']} | {m['value']} | {thr} | {res} | {delta} | "
             f"{', '.join(m['aiact_articles'])} |"
         )
     a = evidence["assessment"]
@@ -180,5 +186,16 @@ def to_markdown(evidence: dict) -> str:
         f"- Primary criterion passed: **{a['primary_criterion_passed']}**",
         f"- Metrics passed / failed: {a['metrics_passed']} / {a['metrics_failed']}",
         f"- Worst-served group: `{a['worst_group']}` (reference `{a['reference_group']}`)",
+        "",
+        "## Notes",
+        "- Thresholds are defaults chosen by this tool. They are not legal limits.",
+        "- The article links are the authors' reading of the Act, not an official mapping.",
+        "- Values are computed on the rows provided, without a held-out split.",
     ]
+    if any("baseline_value" in m for m in evidence["metrics"]):
+        lines.append(
+            "- Values after mitigation come from a small logistic regression trained on the "
+            "numeric columns, not from your own model."
+        )
+    lines += [f"- {note}" for note in evidence.get("notes", [])]
     return "\n".join(lines)

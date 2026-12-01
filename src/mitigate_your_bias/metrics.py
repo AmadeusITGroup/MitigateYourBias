@@ -1,22 +1,22 @@
-"""Group-fairness metrics, computed natively from predictions and sensitive features.
+"""Group-fairness metrics, computed with numpy from predictions and protected attributes.
 
-Dependency-light (numpy only) so the metric core runs anywhere. Every metric returns
-per-group values *and* a scalar disparity, and each carries its canonical definition and
-citation (see ``METRIC_DEFS``) so the compliance-evidence layer can tag results to the
-literature and to EU AI Act articles.
+Every metric returns per-group values and a single gap between groups. Each metric also
+carries a short definition, a citation and the EU AI Act articles it can inform (see
+``METRIC_DEFS``), so the evidence report can show where each number comes from. The article
+links are the authors' reading and not an official mapping; docs/metrics.md explains them.
 
-Per-group rates are reported with Wilson score confidence intervals so the disaggregated
-error carries explicit uncertainty bounds, as EU AI Act Art. 15 requires.
+Per-group rates are reported with Wilson score confidence intervals, so that the size of the
+uncertainty in each group is visible next to the rate.
 
 References
 ----------
 - Statistical/Demographic parity: Dwork et al. 2012 (arXiv:1104.3913).
-- Disparate impact / 80% rule: Feldman et al. 2015 (arXiv:1412.3756).
-- Equalized odds / equal opportunity: Hardt et al. 2016 (arXiv:1610.02413).
+- Disparate impact and the four-fifths rule: Feldman et al. 2015 (arXiv:1412.3756).
+- Equalized odds and equal opportunity: Hardt et al. 2016 (arXiv:1610.02413).
 - Average-odds difference: Hardt et al. 2016 (arXiv:1610.02413), as operationalized by
   IBM AIF360 (Bellamy et al. 2018, arXiv:1810.01943).
 - Predictive parity: Chouldechova 2017 (arXiv:1703.00056).
-- Calibration by group: Kleinberg et al. 2016 (arXiv:1609.05807).
+- Disaggregated evaluation: Mitchell et al. 2019 (arXiv:1810.03993).
 - Wilson score interval: Wilson 1927, J. Am. Stat. Assoc. 22(158):209-212.
 """
 
@@ -27,57 +27,58 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-# Canonical metric definitions + citations, surfaced in the compliance evidence.
+# Metric definitions, citations and article links, shown in the evidence report. The article
+# links are the authors' reading of where a metric can inform an obligation (docs/metrics.md).
 METRIC_DEFS: dict[str, dict] = {
     "selection_rate": {
         "definition": "P(Y_hat = 1 | A = a): the positive-prediction rate per group.",
         "citation": "Dwork et al. 2012, arXiv:1104.3913",
-        "aiact": ["Art. 10(2)(g)"],
+        "aiact": ["Art. 10(2)(f)"],
     },
     "demographic_parity_difference": {
         "definition": "max_a selection_rate(a) - min_a selection_rate(a); 0 is parity.",
         "citation": "Dwork et al. 2012, arXiv:1104.3913",
-        "aiact": ["Art. 10(2)(f)", "Art. 10(2)(g)"],
+        "aiact": ["Art. 10(2)(f)"],
     },
     "disparate_impact_ratio": {
         "definition": "min_a selection_rate(a) / max_a selection_rate(a); "
-        ">= 0.8 passes the four-fifths rule.",
+        "the default threshold of 0.8 comes from the US four-fifths rule.",
         "citation": "Feldman et al. 2015, arXiv:1412.3756",
         "aiact": ["Art. 10(2)(f)"],
     },
     "equalized_odds_difference": {
         "definition": "max(|TPR_a - TPR_b|, |FPR_a - FPR_b|) across groups; 0 is parity.",
         "citation": "Hardt et al. 2016, arXiv:1610.02413",
-        "aiact": ["Art. 15", "Art. 10(2)(g)"],
+        "aiact": ["Art. 10(2)(f)", "Art. 15(3)"],
     },
     "equal_opportunity_difference": {
         "definition": "max_a TPR(a) - min_a TPR(a); equal true-positive rates.",
         "citation": "Hardt et al. 2016, arXiv:1610.02413",
-        "aiact": ["Art. 15"],
+        "aiact": ["Art. 10(2)(f)", "Art. 15(3)"],
     },
     "predictive_parity_difference": {
         "definition": "max_a PPV(a) - min_a PPV(a); equal precision across groups.",
         "citation": "Chouldechova 2017, arXiv:1703.00056",
-        "aiact": ["Art. 15"],
+        "aiact": ["Art. 10(2)(f)", "Art. 15(3)"],
     },
     "accuracy_difference": {
         "definition": "max_a accuracy(a) - min_a accuracy(a); "
-        "disaggregated performance (robustness).",
-        "citation": "EU AI Act Art. 15; Mitchell et al. 2019, arXiv:1810.03993",
-        "aiact": ["Art. 15"],
+        "accuracy reported separately for each group.",
+        "citation": "Mitchell et al. 2019, arXiv:1810.03993 (disaggregated evaluation)",
+        "aiact": ["Art. 10(2)(f)", "Art. 15(3)"],
     },
     "average_odds_difference": {
         "definition": "0.5 * [(FPR_unpriv - FPR_priv) + (TPR_unpriv - TPR_priv)] vs the "
         "reference (privileged) group; signed, 0 is parity.",
         "citation": "Hardt et al. 2016, arXiv:1610.02413; "
         "AIF360 (Bellamy et al. 2018, arXiv:1810.01943)",
-        "aiact": ["Art. 15", "Art. 10(2)(g)"],
+        "aiact": ["Art. 10(2)(f)", "Art. 15(3)"],
     },
     "calibration_difference": {
         "definition": "max_a cal(a) - min_a cal(a) where cal(a) = P(Y_hat=1|A=a) - P(Y=1|A=a); "
-        "spread of the per-group calibration gap (predicted vs. observed positive rate).",
-        "citation": "Kleinberg et al. 2016, arXiv:1609.05807",
-        "aiact": ["Art. 15"],
+        "spread of the per-group gap between predicted and observed positive rate (coarse).",
+        "citation": "Coarse check, not calibration in the sense of Kleinberg et al. 2016",
+        "aiact": ["Art. 10(2)(f)"],
     },
 }
 
@@ -121,7 +122,7 @@ class GroupResult:
     accuracy: float | None = None
     base_rate: float | None = None  # P(Y = 1 | A = a); observed favorable rate
     calibration: float | None = None  # selection_rate - base_rate (calibration gap)
-    # Wilson score 95% CIs per rate: {rate_name: [lower, upper]}; Art. 15 uncertainty bounds.
+    # Wilson score 95% intervals per rate: {rate_name: [lower, upper]}.
     confidence_intervals: dict | None = None
 
     def to_dict(self) -> dict:
@@ -234,7 +235,7 @@ def compute_metrics(
             gr.fpr = round(fp / n_neg, 4) if n_neg else None
             gr.ppv = round(tp / (tp + fp), 4) if (tp + fp) else None
             gr.accuracy = round(n_correct / n, 4)
-            # Coarse binary calibration: predicted positive rate vs. observed base rate.
+            # Coarse check: predicted positive rate against the observed positive rate.
             gr.base_rate = round(n_pos / n, 4)
             gr.calibration = round(sel - n_pos / n, 4)
             ci["tpr"] = _wilson_ci(tp, n_pos)

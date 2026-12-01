@@ -2,9 +2,11 @@
 
 - ``reweighing`` (Kamiran & Calders 2012), pre-processing. Gives each training row a weight
   so that group and outcome become independent. Used for demographic parity.
-- ``group_thresholds`` (after Hardt et al. 2016), post-processing. Picks one decision
-  threshold per group so that every group finds the same share of the people who deserve a
-  favorable outcome. Used for equal opportunity and equalized odds.
+- ``group_thresholds`` (a simplified version of Hardt et al. 2016), post-processing. Picks
+  one decision threshold per group so that every group finds the same share of the people
+  who deserve a favorable outcome. Used for equal opportunity and equalized odds. For
+  equalized odds it matches true-positive rates only; false-positive rates are reported but
+  not targeted.
 """
 
 from __future__ import annotations
