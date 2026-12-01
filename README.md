@@ -96,7 +96,7 @@ The package is meant for group fairness on tabular decisions, and it applies one
 
 ## Plain-language explanations
 
-The `explain` command and the `--explain` option use an Azure OpenAI deployment to turn the report into a few readable sentences. The default deployment name is `6-luna`. To enable the feature, copy `.env.example` to `.env`, which git ignores, and fill in the values below. The file is read from the working directory or one of its parent folders.
+The `explain` command and the `--explain` option use an Azure OpenAI deployment to turn the report into a few readable sentences. The default deployment name is `gpt-6-luna`. To enable the feature, copy `.env.example` to `.env`, which git ignores, and fill in the values below. The file is read from the working directory or one of its parent folders.
 
 | Variable | Meaning |
 |---|---|
