@@ -102,7 +102,7 @@ The `explain` command and the `--explain` option use an Azure OpenAI deployment 
 |---|---|
 | `AZURE_OPENAI_API_KEY` | Your API key. |
 | `AZURE_OPENAI_ENDPOINT` | The endpoint URL of your Azure OpenAI resource. |
-| `AZURE_OPENAI_API_VERSION` | Optional. The default is `2024-05-01-preview`. |
+| `AZURE_OPENAI_API_VERSION` | Optional. The default is `2026-05-01-preview`. |
 | `MODEL_DEPLOYMENT_NAME` | Optional. The name of your deployment. The default is `6-luna`. |
 
 Only aggregate values are sent to the service: attribute names, group names, metric values and thresholds. No rows are sent. When no credentials are configured, the tool prints a short note and carries on with the rest of the analysis.
