@@ -8,13 +8,12 @@ Measure group gaps in a table of decisions, apply one mitigation, and write supp
 
 ## Overview
 
-MitigateYourBias takes a table of decisions, for example the outcomes of a hiring screen, together with the columns you want to protect, such as sex or age group. It measures how the outcomes differ between groups, applies one mitigation, and records what changed. The result is a short report that a reviewer can read without having to rebuild the analysis. Each metric in the report comes with its definition, its default threshold, a citation and the article of the EU AI Act it can inform.
+MitigateYourBias takes a table of decisions together with the columns you want to protect, such as gender or age group. It measures how the outcomes differ between groups, applies one mitigation, and records what changed. The result is a short report that a reviewer can read without having to rebuild the analysis. Each metric in the report comes with its definition, its default threshold, a citation and the article of the EU AI Act it can inform.
 
 The report is meant to support your own documentation. It does not show or grant compliance with the EU AI Act, and it does not replace legal advice.
 
 The tool works with CSV files and with pandas data frames, and it can start from your model's predictions or from a small logistic regression. You can use it through a web app or from the command line, and both produce the same report. The built-in scenarios and `examples/sample_decisions.csv` are synthetic: they are generated with a fixed random seed, the bias in them is injected on purpose, and they contain no real personal data.
 
-**Status.** The package is in alpha. The CI workflow runs the tests on Linux with Python 3.10, 3.11 and 3.12, using the latest releases of the dependencies. The metric definitions are in [docs/metrics.md](https://github.com/AmadeusITGroup/MitigateYourBias/blob/main/docs/metrics.md).
 
 ## Method
 
@@ -39,7 +38,7 @@ pip install MitigateYourBias
 
 ### In the web app
 
-The app opens at http://localhost:8501. From there you can run a built-in example, load your own CSV file, apply the mitigation and download the report.
+The app opens at local host. From there you can run a built-in example, load your own CSV file, apply the mitigation and download the report.
 
 ```bash
 mitigate-your-bias app
@@ -47,7 +46,7 @@ mitigate-your-bias app
 
 ### In the terminal
 
-The demo runs a hiring example from start to finish and writes the report to `./mitigate_report/`.
+The demo runs an illustrative example from start to finish and writes the report to `./mitigate_report/`.
 
 ```bash
 mitigate-your-bias demo
