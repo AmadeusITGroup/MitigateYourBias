@@ -1,0 +1,44 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Packaging
+build/
+dist/
+*.egg-info/
+*.egg
+MANIFEST
+.eggs/
+
+# Environments - NEVER COMMIT THESE
+.env
+.env.*
+!.env.example
+.venv
+venv/
+env/
+ENV/
+
+# Secrets
+.streamlit/secrets.toml
+**/.streamlit/secrets.toml
+*.key
+*.pem
+secrets/
+
+# Generated output
+mitigate_report/
+examples/out/
+output/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+**/.DS_Store
